@@ -1,0 +1,74 @@
+services:
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports:
+      - "16686:16686"
+      - "14250:14250"
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+
+  collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    volumes:
+      - ../collector/config.yaml:/etc/otel/config.yaml
+    command: ["--config=/etc/otel/config.yaml"]
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+    depends_on:
+      - jaeger
+
+  gateway:
+    build:
+      context: ..
+      dockerfile: services/gateway/Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=collector:4317
+      - USER_SERVICE_ADDR=user:9001
+      - ORDER_SERVICE_ADDR=order:9002
+    depends_on:
+      - collector
+      - user
+      - order
+
+  user:
+    build:
+      context: ..
+      dockerfile: services/user/Dockerfile
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=collector:4317
+    depends_on:
+      - collector
+
+  order:
+    build:
+      context: ..
+      dockerfile: services/order/Dockerfile
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=collector:4317
+      - PAYMENT_SERVICE_ADDR=payment:9003
+    depends_on:
+      - collector
+      - payment
+
+  payment:
+    build:
+      context: ..
+      dockerfile: services/payment/Dockerfile
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=collector:4317
+      - BASE_ERROR_RATE=0.02
+    depends_on:
+      - collector
+
+  web:
+    build:
+      context: ../web
+      dockerfile: Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - gateway
