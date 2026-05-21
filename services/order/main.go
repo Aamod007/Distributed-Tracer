@@ -14,6 +14,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
 	"github.com/anomalyco/distributed-tracer/pkg/telemetry"
@@ -30,7 +31,10 @@ type server struct {
 }
 
 func newServer(paymentAddr string) (*server, error) {
-	conn, err := grpc.NewClient(paymentAddr, telemetry.WithDialOption())
+	conn, err := grpc.NewClient(paymentAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		telemetry.WithDialOption(),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to payment service: %w", err)
 	}
@@ -190,6 +194,12 @@ func getChaosMetadata(ctx context.Context) metadata.MD {
 	}
 	if vals := md.Get("chaos-duration"); len(vals) > 0 {
 		result.Set("chaos-duration", vals[0])
+	}
+	if vals := md.Get("payment-chaos-type"); len(vals) > 0 {
+		result.Set("chaos-type", vals[0])
+	}
+	if vals := md.Get("payment-chaos-value"); len(vals) > 0 {
+		result.Set("chaos-value", vals[0])
 	}
 	if len(result) == 0 {
 		return nil

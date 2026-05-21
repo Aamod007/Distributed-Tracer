@@ -17,6 +17,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 
 	"github.com/anomalyco/distributed-tracer/pkg/telemetry"
@@ -88,12 +89,18 @@ type gatewayHandler struct {
 }
 
 func newGatewayHandler(userAddr, orderAddr string) (*gatewayHandler, error) {
-	userConn, err := grpc.NewClient(userAddr, telemetry.WithDialOption())
+	userConn, err := grpc.NewClient(userAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		telemetry.WithDialOption(),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to user service: %w", err)
 	}
 
-	orderConn, err := grpc.NewClient(orderAddr, telemetry.WithDialOption())
+	orderConn, err := grpc.NewClient(orderAddr,
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		telemetry.WithDialOption(),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to order service: %w", err)
 	}
@@ -155,12 +162,17 @@ func (h *gatewayHandler) createOrder(w http.ResponseWriter, r *http.Request) {
 	span.AddEvent("user_validated")
 
 	orderCtx := ctx
+	chaosMD := metadata.MD{}
 	if chaos := h.chaosState.Get("order"); chaos != nil {
-		md := metadata.New(map[string]string{
-			"chaos-type":  chaos.Type,
-			"chaos-value": fmt.Sprintf("%f", chaos.Value),
-		})
-		orderCtx = metadata.NewOutgoingContext(orderCtx, md)
+		chaosMD.Set("chaos-type", chaos.Type)
+		chaosMD.Set("chaos-value", fmt.Sprintf("%f", chaos.Value))
+	}
+	if chaos := h.chaosState.Get("payment"); chaos != nil {
+		chaosMD.Set("payment-chaos-type", chaos.Type)
+		chaosMD.Set("payment-chaos-value", fmt.Sprintf("%f", chaos.Value))
+	}
+	if len(chaosMD) > 0 {
+		orderCtx = metadata.NewOutgoingContext(orderCtx, chaosMD)
 	}
 
 	orderResp, err := h.orderClient.CreateOrder(orderCtx, &orderv1.CreateOrderRequest{
