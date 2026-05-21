@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package payment.v1;
+
+option go_package = "github.com/anomalyco/distributed-tracer/proto/payment;paymentv1";
+
+service PaymentService {
+  rpc Charge(ChargeRequest) returns (ChargeResponse);
+  rpc Refund(RefundRequest) returns (RefundResponse);
+}
+
+message ChargeRequest {
+  string order_id = 1;
+  string user_id = 2;
+  double amount = 3;
+}
+
+message ChargeResponse {
+  string transaction_id = 1;
+  string status = 2;
+}
+
+message RefundRequest {
+  string transaction_id = 1;
+  double amount = 2;
+}
+
+message RefundResponse {
+  string status = 1;
+  string refund_id = 2;
+}

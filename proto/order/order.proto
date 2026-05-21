@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package order.v1;
+
+option go_package = "github.com/anomalyco/distributed-tracer/proto/order;orderv1";
+
+service OrderService {
+  rpc CreateOrder(CreateOrderRequest) returns (CreateOrderResponse);
+  rpc GetOrder(GetOrderRequest) returns (GetOrderResponse);
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse);
+}
+
+message CreateOrderRequest {
+  string user_id = 1;
+  string item = 2;
+  double amount = 3;
+}
+
+message CreateOrderResponse {
+  string order_id = 1;
+  string status = 2;
+  string trace_id = 3;
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+}
+
+message GetOrderResponse {
+  string order_id = 1;
+  string user_id = 2;
+  string item = 3;
+  double amount = 4;
+  string status = 5;
+}
+
+message ListOrdersRequest {
+  string user_id = 1;
+  int32 limit = 2;
+}
+
+message ListOrdersResponse {
+  repeated Order orders = 1;
+}
+
+message Order {
+  string order_id = 1;
+  string user_id = 2;
+  string item = 3;
+  double amount = 4;
+  string status = 5;
+}
